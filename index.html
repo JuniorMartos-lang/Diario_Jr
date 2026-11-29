@@ -398,6 +398,10 @@
   #lLista .lado small.pend, #atLista .lado small.pend, #udLista .lado small.pend { background: #5a6b76; }
   #udLista .lado small.corp { background: #1d4ed8; }
   #udLista .pilulas { display: flex; gap: 4px; }
+  /* Situacao da parcela (Parcelamentos), como no Fluxo: elipse com texto branco em negrito, cores fixas nos dois temas. */
+  small.pilSit, .tabRes td small.pilSit { display: inline-block; color: #fff; margin-top: 3px; padding: 1px 9px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 11px; white-space: nowrap; }
+  small.pilSit.ok { background: #15803d; }
+  small.pilSit.pend { background: #5a6b76; }
   #mais, #udMais { position: fixed; z-index: 11; right: 16px; bottom: calc(72px + env(safe-area-inset-bottom)); width: 56px; height: 56px; padding: 0; font-size: 30px; line-height: 1; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
   #rIni, #rFim { padding-left: 8px; padding-right: 4px; font-size: 15px; }
   summary { cursor: pointer; padding: 9px 0; border-top: 1px solid var(--linha); list-style-position: outside; margin-left: 16px; }
@@ -966,7 +970,7 @@
         <button type="button" class="linha" data-tela="tUsaCats"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v6M13.75 17h6"/></svg><span class="q">Categorias</span><span class="seta" aria-hidden="true">›</span></button>
         <button type="button" class="linha" data-tela="tUsaMoedas"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5V8M12 16v1.5"/></svg><span class="q">Moedas</span><span class="seta" aria-hidden="true">›</span></button>
       </div>
-      <p class="versao">Controle Diário · versão 1.86.4 · 27/11/2026</p>
+      <p class="versao">Controle Diário · versão 1.86.5 · 29/11/2026</p>
     </div>
     <div class="tela" id="tContas" hidden>
       <div class="topoTela"><button type="button" class="voltarTela" data-voltar aria-label="Voltar">‹</button><h2>Contas</h2></div>
@@ -1913,7 +1917,7 @@ function htmlParcelamentos(h) {
     }
     const soma = [...meses.values()].reduce((a, m) => a + m.total, 0);
     return !meses.size ? '<p class="fraco" style="margin:0">Nenhum parcelamento em andamento.</p>'
-      : [...meses].map(([ym, m]) => `<div class="linha"><span class="q">${nomeMesAno(ym)}<small class="fraco">${m.n} ${m.n > 1 ? 'parcelas' : 'parcela'}</small></span><span class="valor">${brl(m.total)}</span></div>`).join('')
+      : [...meses].map(([ym, m]) => `<button type="button" class="linha" data-parcmes="${ym}"><span class="q">${nomeMesAno(ym)}<small class="fraco">${m.n} ${m.n > 1 ? 'parcelas' : 'parcela'}</small></span><span class="valor">${brl(m.total)}</span>${SETA}</button>`).join('')
         + `<div class="linha"><b class="q">Total a vencer</b><span class="valor">${brl(soma)}</span></div>`;
   }
   const lista = resumoParcelamentos(db, h), total = lista.reduce((a, g) => a + g.total, 0);
@@ -1921,10 +1925,11 @@ function htmlParcelamentos(h) {
     : lista.map((g) => `<button type="button" class="linha" data-parcmeio="${esc(g.meio)}">${iconeDoMeio(g.meio)}<span class="q">${esc(ondeDoMeio(g.meio))}<small class="fraco">Última parcela: ${dataBR(g.ultima)} · ${g.n} ${g.n > 1 ? 'parcelas' : 'parcela'}</small></span><span class="valor">${brl(g.total)}</span></button>`).join('')
       + `<div class="linha"><b class="q">Total a vencer</b><span class="valor">${brl(total)}</span></div>`;
 }
-function abrirParcDet(meio) {
+function abrirParcDet(meio, ym) {
   const h = hoje(), ultima = resumoParcelamentos(db, h).filter((g) => !meio || g.meio === meio).reduce((u, g) => (g.ultima > u ? g.ultima : u), h);
-  $('pdIni').value = h.slice(0, 8) + '01';
-  $('pdFim').value = ultima;
+  // Do "Por mes": so aquele mes, de todas as contas e cartoes.
+  $('pdIni').value = ym ? ym + '-01' : h.slice(0, 8) + '01';
+  $('pdFim').value = ym ? `${ym}-${String(ultimoDia(ym)).padStart(2, '0')}` : ultima;
   const card = $('pdFiltros');
   card.querySelector('.multiOpcoes').innerHTML = OPC_TODOS + [...db.contasBanco, ...db.cartoes].filter((c) => ativoEm(c, mes)).map((c) => `<label>${iconeHtml(c)}<span class="q">${esc(nomeExib(c))}</span><input type="checkbox" value="${esc(c.id)}"${c.id === meio ? ' checked' : ''}></label>`).join('');
   textoMultiSel(card);
@@ -1941,6 +1946,15 @@ function abrirParcDet(meio) {
 const parcelasDoFiltro = () => parcelasNoPeriodo(db, $('pdIni').value, $('pdFim').value, marcados($('pdFiltros')));
 // Situacao da parcela: na conta, pela marca de pago; no cartao, pela fatura em que ela cai.
 const situacaoParcela = (l) => (ehCartao(db, l.meio) ? (faturaPagaDoLanc(db, l) ? 'Paga' : 'A pagar') : l.pago ? 'Paga' : 'A pagar');
+// Data do pagamento da parcela: no cartao, a da fatura paga (ou o vencimento previsto da fatura); na conta, a do lancamento.
+function dataPagParcela(l) {
+  const c = db.cartoes.find((x) => x.id === l.meio);
+  if (!c) return l.data;
+  const ym = mesFatura(l.data, c), paga = db.faturasPagas[chaveFatura(c.id, ym)];
+  return paga && paga.data ? paga.data : dataNoMes(ym, c.vencimento);
+}
+// Elipse como no Fluxo: verde "Paga dd/mm/aa" ou cinza "A pagar dd/mm/aa" (vencimento previsto), texto branco.
+const pilParcela = (l) => { const paga = situacaoParcela(l) === 'Paga'; return `<small class="pilSit ${paga ? 'ok' : 'pend'}">${paga ? 'Paga' : 'A pagar'} ${dataBR(dataPagParcela(l))}</small>`; };
 function renderParcDet() {
   const ini = $('pdIni').value, fim = $('pdFim').value;
   if (!ini || !fim || ini > fim) { $('pdTabela').innerHTML = '<div class="aviso">Escolha a data inicial e a final, nessa ordem.</div>'; return; }
@@ -1950,7 +1964,7 @@ function renderParcDet() {
       // Com Dividir por mes, cada mes ganha uma linha de titulo com o subtotal.
       const ym = l.data.slice(0, 7), novoMes = $('pdPorMes').checked && (i === 0 || lista[i - 1].data.slice(0, 7) !== ym);
       const titulo = !novoMes ? '' : `<tr class="grupoCat grupoMes"><th colspan="2" scope="rowgroup">${nomeMesAno(ym)}</th><th>${brl(lista.filter((x) => x.data.slice(0, 7) === ym).reduce((a, x) => a + x.valor, 0))}</th></tr>`;
-      return titulo + `<tr><td>${dataBR(l.data).slice(0, 5)}</td><td>${esc(l.desc)} (${l.parcela}/${l.de})<small class="icoMini">${iconeDoMeio(l.meio)} ${esc(ondeDoMeio(l.meio))} · ${esc(nomeCat(l.cat))} · ${situacaoParcela(l)}</small></td><td>${brl(l.valor)}</td></tr>`;
+      return titulo + `<tr><td>${dataBR(l.data).slice(0, 5)}</td><td>${esc(l.desc)} (${l.parcela}/${l.de})<small class="icoMini">${iconeDoMeio(l.meio)} ${esc(ondeDoMeio(l.meio))} · ${esc(nomeCat(l.cat))}</small>${pilParcela(l)}</td><td>${brl(l.valor)}</td></tr>`;
     }).join('')}</tbody>
       <tfoot><tr><th scope="row" colspan="2">Total (${lista.length})</th><th>${brl(total)}</th></tr><tr><th scope="row" colspan="2">Destas, a pagar</th><th>${brl(aPagar)}</th></tr></tfoot></table>`;
 }
@@ -4476,6 +4490,7 @@ Volta a ficar pendente e sai do saldo de hoje.`, `Sim, não ${t}`, 'Cancelar')) 
   if (d.catdet) { abrirCatDet(d.catdet); return; }
   if ('atrasos' in d) { abrirAtrasos(); return; }
   if (d.parcmeio) { abrirParcDet(d.parcmeio); return; }
+  if (d.parcmes) { abrirParcDet(null, d.parcmes); return; }
   if (d.limite) { abrirLimite(d.limite); return; }
   if ('limnovo' in d) { editarLimite(null); return; }
   if ('limedit' in d) { editarLimite(limCat); return; }
