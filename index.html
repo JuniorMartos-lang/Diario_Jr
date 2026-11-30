@@ -976,7 +976,7 @@
         <button type="button" class="linha" data-tela="tUsaCats"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v6M13.75 17h6"/></svg><span class="q">Categorias</span><span class="seta" aria-hidden="true">›</span></button>
         <button type="button" class="linha" data-tela="tUsaMoedas"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5V8M12 16v1.5"/></svg><span class="q">Moedas</span><span class="seta" aria-hidden="true">›</span></button>
       </div>
-      <p class="versao">Controle Diário · versão 1.86.7 · 29/11/2026</p>
+      <p class="versao">Controle Diário · versão 1.86.8 · 29/11/2026</p>
     </div>
     <div class="tela" id="tContas" hidden>
       <div class="topoTela"><button type="button" class="voltarTela" data-voltar aria-label="Voltar">‹</button><h2>Contas</h2></div>
@@ -1923,7 +1923,7 @@ function htmlParcelamentos(h) {
     }
     const soma = [...meses.values()].reduce((a, m) => a + m.total, 0);
     return !meses.size ? '<p class="fraco" style="margin:0">Nenhum parcelamento em andamento.</p>'
-      : [...meses].map(([ym, m]) => `<button type="button" class="linha" data-parcmes="${ym}"><span class="ico ini icoCal" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="q">${nomeMesAno(ym)}<small class="fraco">${m.n} ${m.n > 1 ? 'parcelas' : 'parcela'}</small></span><span class="valor">${brl(m.total)}</span>${SETA}</button>`).join('')
+      : [...meses].map(([ym, m]) => `<button type="button" class="linha" data-parcmes="${ym}">${ICO_CAL}<span class="q">${nomeMesAno(ym)}<small class="fraco">${m.n} ${m.n > 1 ? 'parcelas' : 'parcela'}</small></span><span class="valor">${brl(m.total)}</span>${SETA}</button>`).join('')
         + `<div class="linha"><b class="q">Total a vencer</b><span class="valor">${brl(soma)}</span></div>`;
   }
   const lista = resumoParcelamentos(db, h), total = lista.reduce((a, g) => a + g.total, 0);
@@ -1951,6 +1951,8 @@ function abrirParcDet(meio, ym) {
 }
 const parcelasDoFiltro = () => parcelasNoPeriodo(db, $('pdIni').value, $('pdFim').value, marcados($('pdFiltros')));
 // Situacao da parcela: na conta, pela marca de pago; no cartao, pela fatura em que ela cai.
+// Calendario no circulo azul, a esquerda dos meses (Parcelamentos "Por mes" e Periodo "Somado por mes").
+const ICO_CAL = '<span class="ico ini icoCal" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';
 const situacaoParcela = (l) => (ehCartao(db, l.meio) ? (faturaPagaDoLanc(db, l) ? 'Paga' : 'A pagar') : l.pago ? 'Paga' : 'A pagar');
 // Data do pagamento da parcela: no cartao, a da fatura paga (ou o vencimento previsto da fatura); na conta, a do lancamento.
 function dataPagParcela(l) {
@@ -3728,7 +3730,7 @@ function renderPeriodo() {
   const porCartao = document.querySelector('input[name="pVisao"]:checked').value === 'cartao';
   const corpo = porCartao
     ? meses.map((m, i) => `${meses.length > 1 ? `<h3 class="dia perMes"><span>${nomeLongo(m)}</span><span>${brl(somaMes[i])}</span></h3>` : ''}${vals.map((x) => linha(iconeHtml(x.c), esc(nomeExib(x.c)), x.v[i])).join('')}`).join('')
-    : meses.map((m, i) => linha('', nomeLongo(m), somaMes[i])).join('');
+    : meses.map((m, i) => linha(ICO_CAL, nomeLongo(m), somaMes[i])).join('');
   const titulo = meses.length > 1 ? `${mesAno(meses[0])} a ${mesAno(meses.at(-1))}` : nomeLongo(meses[0]);
   perAtual = { meses, vals, somaMes, total, porCartao, todos: !sel.length };
   $('pTabela').innerHTML = `<div class="card"><h2>${porCartao ? 'Cada cartão' : 'Todos somados'} · ${titulo}</h2>${corpo}`
