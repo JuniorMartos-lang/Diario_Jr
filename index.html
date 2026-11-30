@@ -645,6 +645,11 @@
   .filtrosRes select, .filtrosRes input { font-size: 14px; }
   /* De e Ate na mesma linha; Somente mes na linha do rotulo De. */
   .filtrosRes .campoDe { margin-bottom: 8px; }
+  /* Novo limite: caixa Parcelados a direita do rotulo Categoria, como o "Somente mes" dos Resumos. */
+  .limCatBox { margin-bottom: 12px; }
+  .limCatBox .rotDe { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 4px; }
+  .limCatBox label.soMes { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; white-space: nowrap; min-height: 0; }
+  .limCatBox label.soMes input { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; flex: none; }
   .filtrosRes .rotDe { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 13px; color: var(--mut); height: 1lh; }
   .filtrosRes label.soMes { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; white-space: nowrap; min-height: 0; line-height: 1; }
   .filtrosRes label.soMes input { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex: none; }
@@ -976,7 +981,7 @@
         <button type="button" class="linha" data-tela="tUsaCats"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v6M13.75 17h6"/></svg><span class="q">Categorias</span><span class="seta" aria-hidden="true">›</span></button>
         <button type="button" class="linha" data-tela="tUsaMoedas"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5V8M12 16v1.5"/></svg><span class="q">Moedas</span><span class="seta" aria-hidden="true">›</span></button>
       </div>
-      <p class="versao">Controle Diário · versão 1.86.8 · 29/11/2026</p>
+      <p class="versao">Controle Diário · versão 1.87.0 · 29/11/2026</p>
     </div>
     <div class="tela" id="tContas" hidden>
       <div class="topoTela"><button type="button" class="voltarTela" data-voltar aria-label="Voltar">‹</button><h2>Contas</h2></div>
@@ -1324,7 +1329,7 @@
 </dialog>
 <dialog id="dLimite">
   <h3 id="dLimTitulo"></h3>
-  <label id="dLimCatBox">Categoria<select id="dLimCat"></select></label>
+  <div id="dLimCatBox" class="rotuloCampo limCatBox"><span class="rotDe"><span>Categoria</span><label class="soMes" id="dLimParcBox"><input type="checkbox" id="dLimParc">Parcelados</label></span><select id="dLimCat"></select></div>
   <label>Limite por mês<input id="dLimValor" class="moeda" inputmode="numeric" autocomplete="off"></label>
   <p class="fraco">O limite vale para todos os meses.</p>
   <div class="botoes"><button type="button" class="sec" id="dLimFechar">Cancelar</button><button type="button" id="dLimSalvar">Salvar</button></div>
@@ -2423,11 +2428,11 @@ function renderLimites() {
   $('limMeses').innerHTML = htmlMesesLim();
   $('limCards').innerHTML = lista.map((l) => `<button type="button" class="cardLim" data-limite="${esc(l.cat.id)}"><span style="min-width:0;display:block"><span class="tituloLim">${iconeCat(l.cat)}${esc(l.cat.nome)}</span>${htmlValoresLim(l)}</span>${htmlBarraLim(l)}</button>`).join('')
     || '<div class="card"><p class="fraco" style="margin:0">Nenhum limite definido. Toque em + para criar.</p></div>';
-  const soma = (campo) => lista.reduce((a, l) => a + l[campo], 0);
-  $('limTotal').hidden = !lista.length;
+  const doTotal = lista.filter((l) => !l.cat.parc), soma = (campo) => doTotal.reduce((a, l) => a + l[campo], 0);
+  $('limTotal').hidden = !doTotal.length;
   $('limTotalValor').textContent = brlSinal(soma('resta'));
   $('limTotalValor').className = 'valor ' + (soma('resta') < 0 ? 'neg' : '');
-  $('limTotalInfo').innerHTML = `<div class="linha"><span class="q">Limite total</span><span class="valor">${brl(soma('limite'))}</span></div><div class="linha"><span class="q">Gasto total</span><span class="valor">${brl(soma('gasto'))}</span></div>`;
+  $('limTotalInfo').innerHTML = `<div class="linha"><span class="q">Limite total</span><span class="valor">${brl(soma('limite'))}</span></div><div class="linha"><span class="q">Gasto total</span><span class="valor">${brl(soma('gasto'))}</span></div>${doTotal.length < lista.length ? '<p class="fraco" style="margin:6px 0 0;font-size:13px">Parcelados fica fora do total: as parcelas já contam nas categorias.</p>' : ''}`;
 }
 function renderLimite() {
   const l = limitesDoMes(db, mes).find((x) => x.cat.id === limCat);
@@ -2441,7 +2446,7 @@ function renderLimite() {
     const situacao = cartao ? (db.faturasPagas[chaveFatura(cartao.id, mesFatura(l2.data, cartao))] ? 'pago' : 'em aberto') : (l2.pago ? 'pago' : 'pendente');
     const titulo = l2.data === dia ? '' : `<h3 class="dia">${new Date(l2.data + 'T12:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</h3>`;
     dia = l2.data;
-    return `${titulo}<button type="button" class="linha" data-lanc="${esc(l2.id)}">${iconeCat(l.cat)}<span class="q">${esc(l2.desc)}<br><small class="icoMini">${esc(nomeMeio(l2.meio))}${i.de ? ` · Parcela ${i.n}/${i.de}` : ''}${iconeDoMeio(l2.meio)}</small></span><span class="lado"><span class="valor">${i.valor < 0 ? '+' : '−'}${brl(Math.abs(i.valor)).replace(/R\$\s*/, '')}</span><small class="fraco">${situacao}</small></span></button>`;
+    return `${titulo}<button type="button" class="linha" data-lanc="${esc(l2.id)}">${l.cat.parc ? iconeCat(db.categorias.find((c) => c.id === l2.cat) || { nome: '' }) : iconeCat(l.cat)}<span class="q">${esc(l2.desc)}<br><small class="icoMini">${esc(nomeMeio(l2.meio))}${i.de ? ` · Parcela ${i.n}/${i.de}` : ''}${iconeDoMeio(l2.meio)}</small></span><span class="lado"><span class="valor">${i.valor < 0 ? '+' : '−'}${brl(Math.abs(i.valor)).replace(/R\$\s*/, '')}</span><small class="fraco">${situacao}</small></span></button>`;
   }).join('') || `<p class="fraco" style="margin:0">${filtro ? 'Nada encontrado.' : 'Sem lançamentos neste mês.'}</p>`;
 }
 function mostrarLimite(classe) {
@@ -2463,14 +2468,27 @@ function abrirLimite(id) {
   mostrarLimite('desliza-d');
   scrollTo(0, 0);
 }
+// Parcelados nao e categoria: limite proprio em db.limiteParc, escolhido pela caixa ao lado do rotulo Categoria.
+const livresLim = () => db.categorias.filter((c) => c.tipo === 'S' && !c.limite && !c.arquivadaEm);
+function encherLimCat() {
+  const parc = $('dLimParc').checked;
+  encher($('dLimCat'), parc ? '<option value="parcelados">Parcelados</option>' : opcoesDe(livresLim()));
+  $('dLimCat').disabled = parc;
+}
+$('dLimParc').addEventListener('change', encherLimCat);
 function editarLimite(id) {
-  const livres = db.categorias.filter((c) => c.tipo === 'S' && !c.limite && !c.arquivadaEm);
-  if (!id && !livres.length) return avisar('Nenhuma categoria livre', 'Todas as categorias de despesa já têm limite. Crie outra em Ajustes.');
-  const atual = db.categorias.find((c) => c.id === id);
+  const livres = livresLim(), parcLivre = !db.limiteParc;
+  if (!id && !livres.length && !parcLivre) return avisar('Nenhuma categoria livre', 'Todas as categorias de despesa e os Parcelados já têm limite. Crie outra categoria em Ajustes.');
+  const atual = id === 'parcelados' ? { nome: 'Parcelados', limite: db.limiteParc } : db.categorias.find((c) => c.id === id);
   limEditando = id;
   $('dLimTitulo').textContent = atual ? 'Editar limite · ' + atual.nome : 'Novo limite';
   $('dLimCatBox').hidden = !!atual;
-  if (!atual) encher($('dLimCat'), opcoesDe(livres));
+  if (!atual) {
+    $('dLimParcBox').hidden = !parcLivre;
+    $('dLimParc').checked = parcLivre && !livres.length;
+    $('dLimParc').disabled = !livres.length;
+    encherLimCat();
+  }
   porValor($('dLimValor'), atual ? atual.limite : 0);
   $('dLimite').showModal();
 }
@@ -2478,7 +2496,8 @@ $('dLimFechar').onclick = () => $('dLimite').close();
 $('dLimSalvar').onclick = () => {
   const valor = centavos($('dLimValor'));
   if (!valor) return avisar('Falta informação', 'Informe o valor do limite.');
-  db.categorias.find((c) => c.id === (limEditando || $('dLimCat').value)).limite = valor;
+  const id = limEditando || $('dLimCat').value;
+  if (id === 'parcelados') db.limiteParc = valor; else db.categorias.find((c) => c.id === id).limite = valor;
   $('dLimite').close();
   salvar();
 };
@@ -4508,9 +4527,9 @@ Volta a ficar pendente e sai do saldo de hoje.`, `Sim, não ${t}`, 'Cancelar')) 
     return;
   }
   if ('limexcluir' in d) {
-    const cat = db.categorias.find((c) => c.id === limCat);
-    if (await modal('Excluir este limite?', `${cat.nome} · ${brl(cat.limite)}\nO limite sai de todos os meses. A categoria e os lançamentos continuam.`, 'Sim, excluir', 'Cancelar')) {
-      cat.limite = 0;
+    const parc = limCat === 'parcelados', cat = parc ? { nome: 'Parcelados', limite: db.limiteParc } : db.categorias.find((c) => c.id === limCat);
+    if (await modal('Excluir este limite?', `${cat.nome} · ${brl(cat.limite)}\nO limite sai de todos os meses. ${parc ? 'As parcelas continuam.' : 'A categoria e os lançamentos continuam.'}`, 'Sim, excluir', 'Cancelar')) {
+      if (parc) delete db.limiteParc; else cat.limite = 0;
       salvar();
       history.back();
     }

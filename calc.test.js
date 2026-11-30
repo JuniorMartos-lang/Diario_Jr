@@ -436,6 +436,18 @@ assert.strictEqual(c.limitesDoMes(db, '2025-01')[0].pct, 0);
 assert.ok(c.backupValido(db));
 assert.ok(!c.backupValido({ ...base(), categorias: [{ id: 'a', nome: 'A', tipo: 'S', limite: -1 }] }));
 assert.ok(!c.backupValido({ ...base(), categorias: [{ id: 'a', nome: 'A', tipo: 'X' }] }));
+// Limite de Parcelados: soma so as parcelas (de > 1) do mes, de qualquer categoria; sem limiteParc nao aparece
+{ const dp = base();
+  dp.lancs.push({ id: 'p1', tipo: 'S', data: '2027-03-05', valor: 2000, meio: 'conta', cat: 'a', pago: false, parcela: 1, de: 2, serie: 's1' },
+    { id: 'p2', tipo: 'S', data: '2027-04-05', valor: 2000, meio: 'conta', cat: 'm', pago: false, parcela: 2, de: 2, serie: 's1' });
+  assert.ok(!c.limitesDoMes(dp, '2027-03').some((x) => x.cat.id === 'parcelados'));
+  dp.limiteParc = 5000;
+  const lp = c.limitesDoMes(dp, '2027-03').find((x) => x.cat.id === 'parcelados');
+  assert.deepStrictEqual([lp.cat.nome, lp.gasto, lp.resta, lp.pct, lp.variacao], ['Parcelados', 2000, 3000, 40, null]);
+  assert.deepStrictEqual(c.lancsDoLimite(dp, 'parcelados', '2027-04').map((i) => i.lanc.id), ['p2']);
+  assert.strictEqual(c.limitesDoMes(dp, '2027-04').find((x) => x.cat.id === 'parcelados').variacao, 0);
+  assert.ok(c.backupValido(dp));
+  assert.ok(!c.backupValido({ ...dp, limiteParc: 0 }) && !c.backupValido({ ...dp, limiteParc: 1.5 }) && !c.backupValido({ ...dp, limiteParc: '5000' })); }
 
 // Separar categorias: so receita, so despesa, nas duas, sem uso; serie tambem conta
 const velha = {
@@ -874,6 +886,7 @@ for (const l of invalidos) assert.ok(!c.backupValido({ ...base(), lancs: [l] }),
   { comUsa.usa.cartoes[0].iof = 3.5;
     const d3 = { id: 'd3', viagem: 'v1', desc: 'Loja', cat: 'u4', data: '2027-04-07', moeda: 'USD', valor: 100000, quem: [], pagamentos: [{ meio: 'u2', valor: 100000 }], cot: 6, cotEm: '2027-04-07T15:00:00.000Z', natureza: 'C' };
     comUsa.usa.despesas.push(d3);
+    comUsa.limiteParc = 120000;
     comUsa.cotacao = { chave: 'abc-123', limite: 50, ultima: { v: 5.74, em: '2026-11-26T22:00:00.000Z', dia: '2026-11-26' } };
     // Dados de antes da 1.85.8 com cotacao de 4 casas: migrar deixa com 2
     { const m4 = c.migrar({ ...JSON.parse(JSON.stringify(comUsa)), cotacao: { ultima: { v: 5.6518, em: '2026-11-26T22:00:00.000Z' } }, usa: { ...JSON.parse(JSON.stringify(comUsa.usa)), despesas: [{ ...d3, cot: 5.6518 }] } }, '2026-11-26');
@@ -915,6 +928,7 @@ for (const l of invalidos) assert.ok(!c.backupValido({ ...base(), lancs: [l] }),
     assert.ok(c.backupValido(volta));
     assert.deepStrictEqual(volta.usa, comUsa.usa);
     assert.deepStrictEqual(volta.cotacao, comUsa.cotacao);
+    assert.strictEqual(volta.limiteParc, comUsa.limiteParc);
   }
   // Sincronizacao do Google Drive (cifrarComChave): a area Travel com cotacao, IOF e conversao digitada volta igual
   { const comManual = JSON.parse(JSON.stringify(comUsa));
@@ -926,6 +940,7 @@ for (const l of invalidos) assert.ok(!c.backupValido({ ...base(), lancs: [l] }),
     assert.ok(c.backupValido(voltaSync));
     assert.deepStrictEqual(voltaSync.usa, comManual.usa);
     assert.deepStrictEqual(voltaSync.cotacao, comManual.cotacao);
+    assert.strictEqual(voltaSync.limiteParc, 120000);
     for (const arq of [await c.cifrarBackup(comManual, 'senha-certa-1'), await c.cifrarBackupSenhaApp(comManual, gApp)]) {
       const v2 = c.migrar(await c.decifrarBackup(JSON.parse(JSON.stringify(arq)), c.usaSenhaDoApp(arq) ? 'senha-do-app-1' : 'senha-certa-1'), '2026-11-26');
       assert.deepStrictEqual(v2.usa.despesas.slice(-2), comManual.usa.despesas.slice(-2));

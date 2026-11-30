@@ -165,9 +165,15 @@ function gastosPorCategoria(db, ym) {
 }
 
 // Limites de gastos do mes, por nome. variacao: % sobre o gasto do mes anterior; null se nao houve gasto nele.
+// Parcelados (db.limiteParc) entra como mais um limite, com a soma das parcelas do mes (as do "Por mes" de Parcelamentos).
+const CAT_PARC = { id: 'parcelados', nome: 'Parcelados', simbolo: 'cartao', cor: '#1d4ed8', parc: true };
 function limitesDoMes(db, ym) {
   const gastos = gastosPorCategoria(db, ym), anteriores = gastosPorCategoria(db, addMes(ym, -1));
-  return db.categorias
+  if (db.limiteParc) {
+    const doMes = (m) => parcelasDeGasto(db).filter((l) => l.data.slice(0, 7) === m).reduce((a, l) => a + l.valor, 0);
+    gastos.parcelados = doMes(ym); anteriores.parcelados = doMes(addMes(ym, -1));
+  }
+  return [...db.categorias, ...(db.limiteParc ? [{ ...CAT_PARC, tipo: 'S', limite: db.limiteParc }] : [])]
     .filter((c) => c.tipo === 'S' && c.limite && ativoEm(c, ym))
     .map((c) => {
       const gasto = gastos[c.id] || 0, anterior = anteriores[c.id] || 0;
@@ -179,7 +185,7 @@ function limitesDoMes(db, ym) {
 // Os lancamentos que formam o gasto de uma categoria no mes, do mais novo para o mais antigo.
 function lancsDoLimite(db, cat, ym) {
   return lancsVisiveis(db)
-    .filter((l) => l.tipo === 'S' && l.cat === cat && l.data.slice(0, 7) === ym)
+    .filter((l) => l.tipo === 'S' && (cat === CAT_PARC.id ? l.de > 1 : l.cat === cat) && l.data.slice(0, 7) === ym)
     .map((l) => ({ lanc: l, valor: l.valor, n: l.parcela, de: l.de }))
     .sort((a, b) => b.lanc.data.localeCompare(a.lanc.data));
 }
@@ -1309,7 +1315,7 @@ const idEvento = (chave) => 'cd' + [...new TextEncoder().encode(chave)].map((b) 
 function backupValido(d) {
   const inteiro = (v) => Number.isInteger(v);
   const data = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
-  if (!d || typeof d !== 'object' || !perfilValido(d.perfil) || !usaValido(d.usa) || !googleValido(d.google) || !cotacaoValida(d.cotacao) || !Array.isArray(d.categorias) || !Array.isArray(d.cartoes) || !Array.isArray(d.parciais)
+  if (!d || typeof d !== 'object' || !perfilValido(d.perfil) || !usaValido(d.usa) || !googleValido(d.google) || !cotacaoValida(d.cotacao) || !(d.limiteParc === undefined || (Number.isInteger(d.limiteParc) && d.limiteParc > 0)) || !Array.isArray(d.categorias) || !Array.isArray(d.cartoes) || !Array.isArray(d.parciais)
     || !Array.isArray(d.lancs) || !Array.isArray(d.contasBanco) || !d.contasBanco.length || !Array.isArray(d.series)
     || !d.faturasPagas || typeof d.faturasPagas !== 'object' || Array.isArray(d.faturasPagas)) return false;
   const conta = (id) => d.contasBanco.some((c) => c.id === id);
@@ -1552,6 +1558,6 @@ if (typeof module !== 'undefined') {
     recibosNasParcelas, finalNasParcelas, A4, largTexto, quebrarTexto, relatorioA4, PILULA, COR_PDF, relatorioViagem, pdfDeDesenho,
     anosEDias, contadorViagem, PAISES, ehPais, nomePais, formaDaCategoria, TIPOS_ITIN, itemItinValido, tipoDaCategoriaViagem, categoriaDeItinerario, despesaComCheckin, despesasParaItin, sincronizarItinDespesas, diasItinerario, localValido, ehChaveMaps, ehChaveAero, fusoDeOffset, horaLocalVoo, dadosDoVoo, offsetFuso, modelosDoVoo, vooNaData, lembretesAgenda, situacaoLembretes, idEvento, googleValido, ehClienteGoogle, compararDados, realceDocumento, recibosValidos, nomeRecibo, homografia, aplicarH, montarPdf,
     comCache, ultimoDia, addMes, dataNoMes, mesFatura, fechamentoFatura, faturaPagavel, itensFatura, totalFatura, gastoFatura, chaveFatura, reaisDespesa, estimadoViagem, iofDoMeio, iofEfetivo,
-    protegerSenha, confereSenha, cifrarBackup, chaveSync, cifrarComChave, decifrarComChave, novoSal, cifrarBackupSenhaApp, decifrarBackup, decifrarComHash, ehBackupCifrado, usaSenhaDoApp, gerarCodigo, limpaCodigo, perfilValido, usaValido, MOEDAS_PADRAO, totaisViagem, categoriasViagem, totaisViagens, viagemFinalizada, filtrarViagens, ativoEm, ultimaFaturaAte, svgParaIcone, iconeValido, gastosPorMeio, resgatesDoMes, fluxoPeriodo, resumoParcelamentos, parcelasNoPeriodo, resumoConta, resumoCartoes, resumoCategorias, resumoAPagar, restanteFatura, faturaPagaDoLanc, statusFatura, faturasAtrasadas, pagarFatura, desfazerPagamentos, criarParcelada, ehCartao, saldosPorConta, saldo, gastosPorCategoria, itensRelatorio, relatorioCategorias, relatorioBalanco, limitesDoMes, lancsDoLimite, entradasDoMes, aPagar, aReceber, limiteDisponivel, faturaAtual, saudacao, totalFaturasDoMes, linhasFluxo, atrasados, fluxoMes, dataSerie, completarSeries, criarSerie, aplicarEdicao, excluirLanc, migrar, backupValido,
+    protegerSenha, confereSenha, cifrarBackup, chaveSync, cifrarComChave, decifrarComChave, novoSal, cifrarBackupSenhaApp, decifrarBackup, decifrarComHash, ehBackupCifrado, usaSenhaDoApp, gerarCodigo, limpaCodigo, perfilValido, usaValido, MOEDAS_PADRAO, totaisViagem, categoriasViagem, totaisViagens, viagemFinalizada, filtrarViagens, ativoEm, ultimaFaturaAte, svgParaIcone, iconeValido, gastosPorMeio, resgatesDoMes, fluxoPeriodo, resumoParcelamentos, parcelasNoPeriodo, resumoConta, resumoCartoes, resumoCategorias, resumoAPagar, restanteFatura, faturaPagaDoLanc, statusFatura, faturasAtrasadas, pagarFatura, desfazerPagamentos, criarParcelada, ehCartao, saldosPorConta, saldo, gastosPorCategoria, itensRelatorio, relatorioCategorias, relatorioBalanco, limitesDoMes, lancsDoLimite, CAT_PARC, entradasDoMes, aPagar, aReceber, limiteDisponivel, faturaAtual, saudacao, totalFaturasDoMes, linhasFluxo, atrasados, fluxoMes, dataSerie, completarSeries, criarSerie, aplicarEdicao, excluirLanc, migrar, backupValido,
   };
 }
