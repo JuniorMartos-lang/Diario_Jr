@@ -322,6 +322,15 @@ function resgatesDoMes(db, ym, conta) {
   return { total: itens.reduce((s, l) => s + l.valor, 0), n: itens.length };
 }
 
+// Investimentos do mes (todas as contas ou uma): gastos em categoria de despesa cujo nome tem "investiment".
+// Sao gastos comuns (saem do saldo); o tipo "Investimento" do Lancar so grava o gasto ja nessa categoria.
+const ehCatInvest = (c) => !!c && c.tipo === 'S' && c.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes('investiment');
+function investimentosDoMes(db, ym, conta) {
+  const cats = new Set(db.categorias.filter(ehCatInvest).map((c) => c.id));
+  const itens = lancsVisiveis(db).filter((l) => l.tipo === 'S' && cats.has(l.cat) && l.data.slice(0, 7) === ym && (!conta || l.meio === conta));
+  return { total: itens.reduce((s, l) => s + l.valor, 0), n: itens.length };
+}
+
 // Fluxo de caixa de um periodo (meses ini a fim), todas as contas, pago ou nao, como as linhas do Fluxo:
 // faturas pelo vencimento, sem transferencias. Resgates saem de entradas e vem a parte.
 function fluxoPeriodo(db, ini, fim) {
@@ -1558,6 +1567,6 @@ if (typeof module !== 'undefined') {
     recibosNasParcelas, finalNasParcelas, A4, largTexto, quebrarTexto, relatorioA4, PILULA, COR_PDF, relatorioViagem, pdfDeDesenho,
     anosEDias, contadorViagem, PAISES, ehPais, nomePais, formaDaCategoria, TIPOS_ITIN, itemItinValido, tipoDaCategoriaViagem, categoriaDeItinerario, despesaComCheckin, despesasParaItin, sincronizarItinDespesas, diasItinerario, localValido, ehChaveMaps, ehChaveAero, fusoDeOffset, horaLocalVoo, dadosDoVoo, offsetFuso, modelosDoVoo, vooNaData, lembretesAgenda, situacaoLembretes, idEvento, googleValido, ehClienteGoogle, compararDados, realceDocumento, recibosValidos, nomeRecibo, homografia, aplicarH, montarPdf,
     comCache, ultimoDia, addMes, dataNoMes, mesFatura, fechamentoFatura, faturaPagavel, itensFatura, totalFatura, gastoFatura, chaveFatura, reaisDespesa, estimadoViagem, iofDoMeio, iofEfetivo,
-    protegerSenha, confereSenha, cifrarBackup, chaveSync, cifrarComChave, decifrarComChave, novoSal, cifrarBackupSenhaApp, decifrarBackup, decifrarComHash, ehBackupCifrado, usaSenhaDoApp, gerarCodigo, limpaCodigo, perfilValido, usaValido, MOEDAS_PADRAO, totaisViagem, categoriasViagem, totaisViagens, viagemFinalizada, filtrarViagens, ativoEm, ultimaFaturaAte, svgParaIcone, iconeValido, gastosPorMeio, resgatesDoMes, fluxoPeriodo, resumoParcelamentos, parcelasNoPeriodo, resumoConta, resumoCartoes, resumoCategorias, resumoAPagar, restanteFatura, faturaPagaDoLanc, statusFatura, faturasAtrasadas, pagarFatura, desfazerPagamentos, criarParcelada, ehCartao, saldosPorConta, saldo, gastosPorCategoria, itensRelatorio, relatorioCategorias, relatorioBalanco, limitesDoMes, lancsDoLimite, CAT_PARC, entradasDoMes, aPagar, aReceber, limiteDisponivel, faturaAtual, saudacao, totalFaturasDoMes, linhasFluxo, atrasados, fluxoMes, dataSerie, completarSeries, criarSerie, aplicarEdicao, excluirLanc, migrar, backupValido,
+    protegerSenha, confereSenha, cifrarBackup, chaveSync, cifrarComChave, decifrarComChave, novoSal, cifrarBackupSenhaApp, decifrarBackup, decifrarComHash, ehBackupCifrado, usaSenhaDoApp, gerarCodigo, limpaCodigo, perfilValido, usaValido, MOEDAS_PADRAO, totaisViagem, categoriasViagem, totaisViagens, viagemFinalizada, filtrarViagens, ativoEm, ultimaFaturaAte, svgParaIcone, iconeValido, gastosPorMeio, resgatesDoMes, fluxoPeriodo, resumoParcelamentos, parcelasNoPeriodo, resumoConta, resumoCartoes, resumoCategorias, resumoAPagar, restanteFatura, faturaPagaDoLanc, statusFatura, faturasAtrasadas, pagarFatura, desfazerPagamentos, criarParcelada, ehCartao, saldosPorConta, saldo, gastosPorCategoria, itensRelatorio, relatorioCategorias, relatorioBalanco, limitesDoMes, lancsDoLimite, CAT_PARC, ehCatInvest, investimentosDoMes, entradasDoMes, aPagar, aReceber, limiteDisponivel, faturaAtual, saudacao, totalFaturasDoMes, linhasFluxo, atrasados, fluxoMes, dataSerie, completarSeries, criarSerie, aplicarEdicao, excluirLanc, migrar, backupValido,
   };
 }

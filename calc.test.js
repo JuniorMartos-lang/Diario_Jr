@@ -436,6 +436,17 @@ assert.strictEqual(c.limitesDoMes(db, '2025-01')[0].pct, 0);
 assert.ok(c.backupValido(db));
 assert.ok(!c.backupValido({ ...base(), categorias: [{ id: 'a', nome: 'A', tipo: 'S', limite: -1 }] }));
 assert.ok(!c.backupValido({ ...base(), categorias: [{ id: 'a', nome: 'A', tipo: 'X' }] }));
+// Investimentos do mes: gastos em categoria de despesa com "investiment" no nome (sem acento e caixa), por conta
+{ const di = base();
+  di.categorias.push({ id: 'inv', nome: 'Investimentos', tipo: 'S' }, { id: 'inv2', nome: 'Aplicação INVESTIMENTO CDB', tipo: 'S' }, { id: 'invE', nome: 'Investimentos', tipo: 'E' });
+  di.lancs.push({ id: 'i1', tipo: 'S', data: '2027-05-03', valor: 100000, meio: 'conta', cat: 'inv', pago: true },
+    { id: 'i2', tipo: 'S', data: '2027-05-20', valor: 50000, meio: 'conta', cat: 'inv2', pago: false },
+    { id: 'i3', tipo: 'E', data: '2027-05-21', valor: 9999, meio: 'conta', cat: 'invE', pago: true },
+    { id: 'i4', tipo: 'S', data: '2027-06-01', valor: 7000, meio: 'conta', cat: 'inv', pago: true });
+  assert.deepStrictEqual(c.investimentosDoMes(di, '2027-05'), { total: 150000, n: 2 }, 'receita fica fora');
+  assert.deepStrictEqual(c.investimentosDoMes(di, '2027-05', 'outra'), { total: 0, n: 0 });
+  assert.ok(c.ehCatInvest(di.categorias.find((x) => x.id === 'inv2')) && !c.ehCatInvest({ nome: 'Mercado', tipo: 'S' }));
+  assert.ok(c.backupValido(di)); }
 // Limite de Parcelados: soma so as parcelas (de > 1) do mes, de qualquer categoria; sem limiteParc nao aparece
 { const dp = base();
   dp.lancs.push({ id: 'p1', tipo: 'S', data: '2027-03-05', valor: 2000, meio: 'conta', cat: 'a', pago: false, parcela: 1, de: 2, serie: 's1' },
