@@ -1304,5 +1304,16 @@ for (const l of invalidos) assert.ok(!c.backupValido({ ...base(), lancs: [l] }),
     const nova = { lancs: [], series: [], cartoes: [{ id: 'k', nome: 'K', fechamento: 5, vencimento: 15 }] };
     c.criarParcelada(nova, 'np', { tipo: 'S', data: '2026-11-27', valor: 300, meio: 'k', cat: 'a', desc: 'X', pago: true, final: '4321' }, 'mensal', 3, '2026-11-27');
     assert.deepStrictEqual(nova.lancs.map((l) => l.final), ['4321', '4321', '4321'], 'compra parcelada nova ja nasce com o final em todas'); }
+  // Lancamento avulso ja gravado vira parcelado: as parcelas entram no lugar dele, com recibo e final em todas
+  { const d = base(), antes = d.lancs.length, r = { id: 'r1', em: '2026-10-05T10:00:00.000Z', pag: 1 };
+    d.lancs.push({ id: 'x', tipo: 'S', desc: 'TV', data: '2026-10-05', valor: 10000, cat: 'a', meio: 'nu', pago: true, recibos: [r] });
+    c.parcelarLanc(d, 'x', 'np', { tipo: 'S', desc: 'TV', data: '2026-10-05', valor: 10000, cat: 'a', meio: 'nu', pago: true, final: '4321' }, 'mensal', 3, '2026-10-31');
+    c.recibosNasParcelas(d, d.lancs.find((l) => l.id === 'np-0'));
+    const p = d.lancs.filter((l) => l.serie === 'np');
+    assert.deepStrictEqual(p.map((l) => [l.data, l.valor, l.parcela, l.de, l.final, l.recibos[0].id]), [['2026-10-05', 3334, 1, 3, '4321', 'r1'], ['2026-11-05', 3333, 2, 3, '4321', 'r1'], ['2026-12-05', 3333, 3, 3, '4321', 'r1']]);
+    assert.strictEqual(d.lancs.length, antes + 3, 'o avulso sai');
+    assert.ok(!d.lancs.some((l) => l.id === 'x'));
+    c.parcelarLanc(d, 'np-0', 'z', { ...p[0] }, 'mensal', 2, '2026-10-31');
+    assert.strictEqual(d.lancs.length, antes + 3, 'o que ja e parcela nao se parcela de novo'); }
   console.log('calc.js: todos os testes passaram');
 })().catch((e) => { console.error(e); process.exit(1); });

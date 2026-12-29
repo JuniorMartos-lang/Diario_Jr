@@ -982,7 +982,7 @@
         <button type="button" class="linha" data-tela="tUsaCats"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v6M13.75 17h6"/></svg><span class="q">Categorias</span><span class="seta" aria-hidden="true">›</span></button>
         <button type="button" class="linha" data-tela="tUsaMoedas"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5V8M12 16v1.5"/></svg><span class="q">Moedas</span><span class="seta" aria-hidden="true">›</span></button>
       </div>
-      <p class="versao">Controle Diário · versão 1.88.0 · 16/12/2026</p>
+      <p class="versao">Controle Diário · versão 1.90.0 · 29/12/2026</p>
     </div>
     <div class="tela" id="tContas" hidden>
       <div class="topoTela"><button type="button" class="voltarTela" data-voltar aria-label="Voltar">‹</button><h2>Contas</h2></div>
@@ -2157,7 +2157,7 @@ const SECOES_RES = [
   { id: 'fluxo', titulo: 'Fluxo de Caixa por Período', soPeriodo: true,
     info: 'No quadro: tudo o que entra e sai das contas no período escolhido (padrão: o mês do topo), em todas as contas, pago ou não. Faturas contam pelo vencimento; compras no cartão ficam dentro delas. Transferências entre contas não entram.\n\nResgates de aplicações (categoria de receita com "resgate" no nome) aparecem em linha própria e são somados no Total de entradas. Saldo = Total de entradas − Total de saídas.' },
   { id: 'cats', titulo: 'Gastos por categoria', meios: 'todos', rotulo: 'Contas e cartões', base: true,
-    info: 'No quadro: a soma dos gastos do mês do topo em cada categoria, de contas e cartões, pela data da compra, com a parte de cada uma no total.\n\nNos filtros, escolha período, categoria, contas ou cartões e se o cartão conta pelo mês da compra ou da fatura. Toque em Selecionar para ver os lançamentos de cada categoria em outra tela.' },
+    info: 'No quadro: a soma dos gastos do mês do topo em cada categoria, de contas e cartões, pela data da compra, com a parte de cada uma no total. Toque em uma categoria para ver os lançamentos dela.\n\nNos filtros, escolha período, categoria, contas ou cartões e se o cartão conta pelo mês da compra ou da fatura. Toque em Selecionar para ver os lançamentos de cada categoria em outra tela.' },
 ];
 const ondeDoMeio = (m) => { const n = nomeMeio(m); return ehCartao(db, m) || /^conta/i.test(n) ? n : 'Conta ' + n; };
 const meiosDaSecao = (sec) => [...(sec.meios !== 'cartoes' ? db.contasBanco : []), ...(sec.meios !== 'contas' ? db.cartoes : [])].filter((c) => ativoEm(c, mes));
@@ -2242,7 +2242,7 @@ function htmlResumoSecao(sec, h) {
   const vazio = '<p class="fraco" style="margin:0 0 6px">Nada neste mês.</p>';
   if (sec.id === 'cats') {
     const lista = resumoCategorias(db, f), soma = lista.reduce((a, g) => a + g.valor, 0);
-    return !lista.length ? vazio : lista.map((g) => `<div class="linha">${iconeCatId(g.cat)}<span class="q">${esc(nomeCat(g.cat))}</span><span class="valor">${brlSinal(g.valor)} <small>${soma ? Math.round(g.valor / soma * 100) : 0}%</small></span></div>`).join('')
+    return !lista.length ? vazio : lista.map((g) => `<button type="button" class="linha" data-rescat="${esc(g.cat)}">${iconeCatId(g.cat)}<span class="q">${esc(nomeCat(g.cat))}</span><span class="valor">${brlSinal(g.valor)} <small>${soma ? Math.round(g.valor / soma * 100) : 0}%</small></span></button>`).join('')
       + `<div class="linha"><b class="q">Total</b><span class="valor">${brlSinal(soma)}</span></div>`;
   }
   const itens = sec.id === 'apagar' ? resumoAPagar(db, f, h) : (sec.id === 'conta' ? resumoConta(db, f) : resumoCartoes(db, f)).map((l) => ({ meio: l.meio, valor: l.valor, venc: '9999' }));
@@ -2259,10 +2259,11 @@ function htmlResumoSecao(sec, h) {
 
 // Detalhe dos filtros: outra tela, que entra da direita e volta pelo voltar.
 let resDet = null, resRolagem = 0;
-function abrirResDet(id) {
+// Com cat (toque na categoria do quadro): os mesmos gastos do quadro, sem os filtros da tela.
+function abrirResDet(id, cat) {
   const card = $('resumosSecoes').querySelector(`[data-sec="${id}"]`), sec = SECOES_RES.find((x) => x.id === id), campo = (n) => card.querySelector(`[data-f="${n}"]`);
   const livre = campo('per').value === 'livre';
-  const f = {
+  const f = cat ? { ini: mes, fim: mes, cat, meios: [], base: 'compra', origem: 'tudo' } : {
     ini: livre ? campo('ini').value : mes, fim: livre ? fimDoFiltro(campo) : mes, cat: campo('cat').value, meios: marcados(card),
     base: sec.base ? campo('base').value : 'compra', origem: sec.origem ? campo('origem').value : 'tudo',
   };
@@ -2657,7 +2658,8 @@ function encher(sel, html) {
   sel.value = v;
   if (sel.selectedIndex < 0) sel.selectedIndex = 0;
 }
-const tipoRepeticao = (editando) => (editando || $('lEstorno').checked || $('lTipo').value === 'A' ? '' : fatCartao ? ($('lParcelado').value && 'parc') : $('lRepTipo').value);
+// Editando, so parcela o que nao e conta fixa nem parcela.
+const tipoRepeticao = (editando) => ((editando && editando.serie) || $('lEstorno').checked || $('lTipo').value === 'A' ? '' : fatCartao ? ($('lParcelado').value && 'parc') : $('lRepTipo').value);
 function formaLanc() {
   // Dentro da fatura o lancamento e sempre no cartao: compra ou antecipacao.
   const soCartao = fatCartao || lancOrigem === 'cartoes';
@@ -2687,8 +2689,10 @@ function formaLanc() {
   $('lEstornoBox').hidden = tipo !== 'S' || !cartao || !!(editando && editando.serie);
   if ($('lEstornoBox').hidden) $('lEstorno').checked = false;
   const estorno = $('lEstorno').checked, repete = tipoRepeticao(editando);
-  $('lRepBox').hidden = !!editando || !!fatCartao || estorno || antecip;
-  $('lParceladoBox').hidden = !!editando || !fatCartao || estorno || antecip;
+  const jaTemSerie = !!(editando && editando.serie), fixa = $('lRepTipo').querySelector('[value=fixa]');
+  fixa.hidden = fixa.disabled = !!editando;
+  $('lRepBox').hidden = jaTemSerie || !!fatCartao || estorno || antecip;
+  $('lParceladoBox').hidden = jaTemSerie || !fatCartao || estorno || antecip;
   $('lPerBox').hidden = !repete;
   $('lParcBox').hidden = repete !== 'parc' || (!!fatCartao && $('lParcelado').value !== 'mais');
   $('lValorTxt').textContent = antecip ? 'Valor da antecipação' : estorno ? 'Valor do estorno' : repete === 'parc' ? 'Valor total' : editando && editando.de ? 'Valor da parcela' : 'Valor';
@@ -2813,7 +2817,8 @@ $('fLanc').onsubmit = async (e) => {
     final: $('lFinal').value ? $('lFinal').value.split('|')[1] : undefined,
   };
   let idGravado;
-  if (editando) {
+  if (editando && repete === 'parc') { idGravado = novoId(); parcelarLanc(db, editando.id, idGravado, dados, $('lRep').value, parcelas, hoje()); idGravado += '-0'; }
+  else if (editando) {
     if (editando.serie && !await modal('Alterar também as outras?', 'A data e a situação mudam só nesta. Os outros dados valem para:', 'Salvar', 'Cancelar', null, true)) return;
     aplicarEdicao(db, editando.id, dados, editando.serie ? $('dEscopo').value : 'esta');
     idGravado = editando.id;
@@ -4524,6 +4529,7 @@ Volta a ficar pendente e sai do saldo de hoje.`, `Sim, não ${t}`, 'Cancelar')) 
   if (d.fluxoconta) { abrirFluxoDoResumo(d.fluxoconta); return; }
   if (d.fluxosel) { fluxoConta = d.fluxosel; $('fContaSel').open = false; renderFluxo(hoje()); return; }
   if (d.ressel) { abrirResDet(d.ressel); return; }
+  if (d.rescat) { abrirResDet('cats', d.rescat); return; }
   if (d.exportar) { exportar(d.exportar); return; }
   if (d.pdf) { exportarPdf(b); return; }
   if (d.inforesumo) { const sec = SECOES_RES.find((x) => x.id === d.inforesumo); avisar(sec.titulo, sec.info); return; }
@@ -4622,6 +4628,7 @@ Volta a ficar pendente e sai do saldo de hoje.`, `Sim, não ${t}`, 'Cancelar')) 
     if (lancOrigem) lancRolagem = scrollY;
     lancEditando = l.id;
     $('lTitulo').textContent = 'Corrigir lançamento';
+    $('lRepTipo').value = ''; $('lRep').value = 'mensal'; $('lParcelado').value = ''; $('lParc').value = 2;
     $('lTipo').value = l.tipo === 'S' && !ehCartao(db, l.meio) && ehCatInvest(db.categorias.find((c) => c.id === l.cat)) ? 'I' : l.tipo; $('lData').value = l.data; $('lDesc').value = l.desc;
     porValor($('lValor'), Math.abs(l.valor));
     $('lEstorno').checked = l.valor < 0;

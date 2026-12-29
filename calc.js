@@ -564,6 +564,15 @@ function criarParcelada(db, id, dados, per, total, hoje) {
   db.lancs.push(...parcelas);
 }
 
+// Lancamento ja gravado (sem serie) vira compra parcelada: as parcelas entram no lugar dele. Os recibos vao para a primeira.
+function parcelarLanc(db, idAntigo, id, dados, per, total, hoje) {
+  const l = db.lancs.find((x) => x.id === idAntigo);
+  if (l.serie) return;
+  criarParcelada(db, id, dados, per, total, hoje);
+  if (l.recibos) db.lancs.find((x) => x.id === id + '-0').recibos = l.recibos;
+  db.lancs = db.lancs.filter((x) => x !== l);
+}
+
 // Data e situacao mudam so no lancamento aberto; os outros campos seguem o escopo.
 function aplicarEdicao(db, id, dados, escopo) {
   const l = db.lancs.find((x) => x.id === id);
@@ -1564,6 +1573,7 @@ function pdfDeDesenho(paginas) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
+    parcelarLanc,
     recibosNasParcelas, finalNasParcelas, A4, largTexto, quebrarTexto, relatorioA4, PILULA, COR_PDF, relatorioViagem, pdfDeDesenho,
     anosEDias, contadorViagem, PAISES, ehPais, nomePais, formaDaCategoria, TIPOS_ITIN, itemItinValido, tipoDaCategoriaViagem, categoriaDeItinerario, despesaComCheckin, despesasParaItin, sincronizarItinDespesas, diasItinerario, localValido, ehChaveMaps, ehChaveAero, fusoDeOffset, horaLocalVoo, dadosDoVoo, offsetFuso, modelosDoVoo, vooNaData, lembretesAgenda, situacaoLembretes, idEvento, googleValido, ehClienteGoogle, compararDados, realceDocumento, recibosValidos, nomeRecibo, homografia, aplicarH, montarPdf,
     comCache, ultimoDia, addMes, dataNoMes, mesFatura, fechamentoFatura, faturaPagavel, itensFatura, totalFatura, gastoFatura, chaveFatura, reaisDespesa, estimadoViagem, iofDoMeio, iofEfetivo,
