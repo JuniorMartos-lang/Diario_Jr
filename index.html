@@ -902,6 +902,10 @@
     </form>
   </section>
 
+  <section id="s-reldet" hidden>
+    <div class="topoTela"><button type="button" class="voltarTela" data-voltar aria-label="Voltar">‹</button><h2 id="reTitulo"></h2></div>
+    <div class="card"><small class="fraco" id="reFiltros"></small><div id="reLista"></div><button type="button" class="sec gerenciar" data-exportar="relatorio">Exportar para Excel</button></div>
+  </section>
   <section id="s-parcdet" hidden>
     <div class="topoTela"><button type="button" class="voltarTela" data-voltar aria-label="Voltar">‹</button><h2>Parcelamentos</h2></div>
     <div class="card" id="pdFiltros">
@@ -983,7 +987,7 @@
         <button type="button" class="linha" data-tela="tUsaCats"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 14v6M13.75 17h6"/></svg><span class="q">Categorias</span><span class="seta" aria-hidden="true">›</span></button>
         <button type="button" class="linha" data-tela="tUsaMoedas"><svg class="icoMenu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5V8M12 16v1.5"/></svg><span class="q">Moedas</span><span class="seta" aria-hidden="true">›</span></button>
       </div>
-      <p class="versao">Controle Diário · versão 1.90.1 · 29/12/2026</p>
+      <p class="versao">Controle Diário · versão 1.91.0 · 30/12/2026</p>
     </div>
     <div class="tela" id="tContas" hidden>
       <div class="topoTela"><button type="button" class="voltarTela" data-voltar aria-label="Voltar">‹</button><h2>Contas</h2></div>
@@ -2093,13 +2097,54 @@ const mesAno = (ym) => new Date(ym + '-15T12:00').toLocaleDateString('pt-BR', { 
 const MAX_MESES = 36;
 let balancoAtual = [];
 
-function htmlCategorias(titulo, r) {
-  const grupos = r.lista.map((g) => `<details>
-      <summary><div style="display:flex;justify-content:space-between;gap:10px"><span class="q">${iconeCatId(g.cat)}${esc(nomeCat(g.cat))}</span><span class="valor">${brl(g.total)} <small>${Math.round(g.pct)}%</small></span></div>
-        <div class="barra"><i style="width:${g.pct}%"></i></div></summary>
-      ${g.itens.map((i) => `<button type="button" class="linha" data-lanc="${esc(i.lanc.id)}"><span class="q">${esc(i.desc)}<br><small>${dataBR(i.lanc.data)} · ${esc(nomeMeio(i.lanc.meio))}${i.lanc.pago ? '' : ' · Pendente'}</small></span><span class="valor">${brl(i.valor)}</span></button>`).join('')}
-    </details>`).join('');
-  return `<div class="card"><h2>${titulo}</h2><div class="valor" style="font-size:20px;margin-bottom:6px">${brl(r.total)}</div>${grupos || '<small class="fraco">Nada neste período.</small>'}</div>`;
+const ICO_REL = {
+  S: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M8 12.5l4 4 4-4"/>',
+  E: '<circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8 11.5l4-4 4 4"/>',
+  balanco: '<path d="M3 20h18M7 20v-9M12 20V5M17 20v-6"/>',
+  meses: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+};
+const faixaRel = (ico, titulo) => `<h2 class="faixaTit"><svg class="icoTit" viewBox="0 0 24 24" aria-hidden="true">${ICO_REL[ico]}</svg><span>${titulo}</span></h2>`;
+const NOME_REL = { S: 'Despesas', E: 'Receitas' };
+function htmlCategorias(tipo, r) {
+  const grupos = r.lista.map((g) => `<button type="button" class="linha" style="display:block" data-relcat="${esc(g.cat)}" data-reltipo="${tipo}">
+      <div style="display:flex;justify-content:space-between;gap:10px"><span class="q">${iconeCatId(g.cat)}${esc(nomeCat(g.cat))}</span><span class="valor">${brl(g.total)} <small>${Math.round(g.pct)}%</small></span></div>
+      <div class="barra"><i style="width:${g.pct}%"></i></div></button>`).join('');
+  return `<div class="card">${faixaRel(tipo, NOME_REL[tipo])}<div class="valor" style="font-size:20px;margin-bottom:6px">${brl(r.total)}</div>${grupos || '<small class="fraco">Nada neste período.</small>'}</div>`;
+}
+
+// Categoria do relatorio: outra tela, que entra da direita e volta pelo voltar. Segue os filtros da aba.
+let relDet = null, relRolagem = 0;
+const itensDoRel = () => itensRelatorio(db, $('rIni').value, $('rFim').value, $('rBase').value, $('rFiltro').value);
+const lancsDoRel = () => itensDoRel().filter((i) => i.tipo === relDet.tipo && i.cat === relDet.cat).map((i) => i.lanc).sort((a, b) => b.data.localeCompare(a.data));
+const periodoRel = () => { const a = $('rIni').value, b = $('rFim').value; return a === b ? nomeMesAno(a) : `${nomeMesAno(a)} a ${nomeMesAno(b)}`; };
+const filtrosRel = () => [periodoRel(), $('rFiltro').value ? nomeMeio($('rFiltro').value) : 'Todas as contas e cartões', $('rBase').value === 'fatura' ? 'Cartão pelo mês da fatura' : 'Cartão pelo mês da compra'];
+function abrirRelDet(tipo, cat) {
+  relDet = { tipo, cat };
+  relRolagem = scrollY;
+  history.pushState({ relDet: true }, '');
+  mostrarRelDet('desliza-d');
+  scrollTo(0, 0);
+}
+function mostrarRelDet(classe) {
+  document.querySelectorAll('main > section').forEach((x) => { x.hidden = x.id !== 's-reldet'; });
+  document.body.classList.add('emAjustes');
+  $('mais').hidden = true;
+  renderRelDet();
+  deslizar($('s-reldet'), classe);
+}
+function fecharRelDet() {
+  relDet = null;
+  abrirAba('relatorios');
+  deslizar($('s-relatorios'), 'desliza-e');
+  scrollTo(0, relRolagem);
+}
+function renderRelDet() {
+  const lista = lancsDoRel();
+  $('reTitulo').textContent = `${NOME_REL[relDet.tipo]}: ${nomeCat(relDet.cat)}`;
+  $('reFiltros').textContent = filtrosRel().join(' · ');
+  $('reLista').innerHTML = !lista.length ? '<p class="fraco">Nada neste período.</p>'
+    : lista.map((l) => `<button type="button" class="linha" data-lanc="${esc(l.id)}">${iconeDoMeio(l.meio)}<span class="q">${esc(l.desc)}${pilNumParc(l)}<br><small>${dataBR(l.data)} · ${esc(ondeDoMeio(l.meio))}${l.pago || ehCartao(db, l.meio) ? '' : ' · Pendente'}</small></span><span class="valor">${brlSinal(l.valor)}</span></button>`).join('')
+      + `<div class="linha"><b class="q">Total (${lista.length})</b><span class="valor">${brlSinal(lista.reduce((a, l) => a + l.valor, 0))}</span></div>`;
 }
 
 function textoMesBal(m) {
@@ -2118,11 +2163,11 @@ function htmlBalanco(meses) {
       <i style="height:${altura(m.receitas)}%;background:var(--cRec)"></i><i style="height:${altura(m.despesas)}%;background:var(--cDesp)"></i></button>`).join('');
   const eixo = meses.map((m, i) => `<span>${i % passo === 0 ? mesCurto(m.ym) : ''}</span>`).join('');
   const linhas = [...meses].reverse().map((m) => `<tr><td>${mesAno(m.ym)}</td><td>${num(m.receitas)}</td><td>${num(m.despesas)}</td><td class="${corSaldo(m.saldo)}">${m.saldo < 0 ? '−' : ''}${num(Math.abs(m.saldo))}</td></tr>`).join('');
-  return `<div class="card"><h2>Receitas x despesas</h2><div class="fluxo">${celulas}</div>
+  return `<div class="card">${faixaRel('balanco', 'Receitas x despesas')}<div class="fluxo">${celulas}</div>
       <div class="topoGraf"><span>${brl(topo)}</span><span class="legenda"><i style="background:var(--cRec)"></i>Receitas<i style="background:var(--cDesp)"></i>Despesas</span></div>
       <div class="grafico">${colunas}</div><div class="eixoGraf">${eixo}</div>
       <p id="rTip" class="fraco" aria-live="polite">Toque em um mês para ver os valores.</p></div>
-    <div class="card"><h2>Mês a mês</h2><table class="tabBal"><thead><tr><th scope="col">Mês</th><th scope="col">Receitas</th><th scope="col">Despesas</th><th scope="col">Saldo</th></tr></thead>
+    <div class="card">${faixaRel('meses', 'Mês a mês')}<table class="tabBal"><thead><tr><th scope="col">Mês</th><th scope="col">Receitas</th><th scope="col">Despesas</th><th scope="col">Saldo</th></tr></thead>
       <tbody>${linhas}</tbody><tfoot><tr><th scope="row">Total</th><th>${num(rec)}</th><th>${num(desp)}</th><th class="${corSaldo(rec - desp)}">${rec - desp < 0 ? '−' : ''}${num(Math.abs(rec - desp))}</th></tr></tfoot></table>
       <small class="fraco">Valores em R$.</small></div>`;
 }
@@ -2134,10 +2179,11 @@ function renderRelatorio() {
   if (ini > fim) { $('rSaida').innerHTML = '<div class="aviso">O mês inicial não pode ser depois do final.</div>'; return; }
   const meses = relatorioBalanco([], ini, fim).length;
   if (meses > MAX_MESES) { $('rSaida').innerHTML = `<div class="aviso">Escolha um período de até ${MAX_MESES} meses.</div>`; return; }
-  const itens = itensRelatorio(db, ini, fim, $('rBase').value, $('rFiltro').value);
+  const itens = itensDoRel();
   $('rSaida').innerHTML = $('rTipo').value === 'categorias'
-    ? htmlCategorias('Despesas', relatorioCategorias(itens, 'S')) + htmlCategorias('Receitas', relatorioCategorias(itens, 'E'))
+    ? htmlCategorias('S', relatorioCategorias(itens, 'S')) + htmlCategorias('E', relatorioCategorias(itens, 'E'))
     : htmlBalanco(relatorioBalanco(itens, ini, fim));
+  if (relDet) renderRelDet();
 }
 
 
@@ -2927,10 +2973,12 @@ addEventListener('popstate', (e) => {
   if (atrasosDet && !st.atrasos && !lancOrigem) { voltarAoResumo(); return; }
   if (parcDet && !st.parcDet) { voltarAoResumo(); return; }
   if (resDet && !st.resDet) { fecharResDet(); return; }
+  if (relDet && !st.relDet && !lancOrigem) { fecharRelDet(); return; }
   if (lancOrigem) {
     const aba = lancOrigem;
     limparLanc();
     lancOrigem = null;
+    if (aba === 'reldet') { $('lTopo').hidden = true; mostrarRelDet('desliza-e'); scrollTo(0, lancRolagem); return; }
     abrirAba(aba);
     const el = $('s-' + aba);
     el.classList.remove('desliza-d', 'desliza-e');
@@ -3300,7 +3348,7 @@ const CAB_LANC = ['Data', 'Descrição', 'Parcela', 'Categoria', 'Conta ou cart�
 // Exportar para PDF: relatorio A4 de verdade, com texto (relatorioA4 e pdfDeDesenho em calc.js), no estilo resumo de pedido,
 // montado com o que cada tela mostra (relatorioDaTela). Valores sempre reais no arquivo, mesmo com o olhinho fechado.
 // As paginas tambem viram imagens, so para o visualizador do app. Abre o popup com Abrir, Salvar e Compartilhar.
-const NOME_PDF = { fluxo: 'Fluxo', parcelas: 'Parcelamentos', categoria: 'Gastos da categoria', resumos: 'Resumo', cartoes: 'Cartões', 'usa-ab': 'Viagens em aberto',
+const NOME_PDF = { fluxo: 'Fluxo', parcelas: 'Parcelamentos', categoria: 'Gastos da categoria', resumos: 'Resumo', relatorio: 'Relatório', cartoes: 'Cartões', 'usa-ab': 'Viagens em aberto',
   'usa-fin': 'Viagens finalizadas', 'usa-cus': 'Custos das viagens', itinerario: 'Itinerário', usadesp: 'Despesas da viagem', periodo: 'Período' };
 let pdfPronto = null;
 // Despesas da viagem: PDF A4 de verdade, com texto (relatorioViagem e pdfDeDesenho em calc.js), no estilo resumo de pedido.
@@ -3422,6 +3470,15 @@ function relatorioDaTela(tipo) {
       ...base, titulo: 'Gastos da categoria', sub: `${c.nome}   |   ${nomeMesAno(mes)}`, rodape: `${c.nome} · ${nomeMesAno(mes)}`, vazio: 'Nenhum gasto neste mês.',
       quadro: [{ titulo: 'Resumo', linhas: [{ e: 'Lançamentos:', d: [String(itens.length)] }, ...(lim ? [{ e: 'Limite do mês:', d: [brlReal(lim)] }, { e: 'Disponível:', d: [brlReal(lim - soma(itens))] }] : []), { e: 'Total:', d: [brlReal(soma(itens))], negrito: true }] }, quadroMeios(itens)],
       secoes: secoesPor(itens, (l) => l.data, (d) => diaPdf(d), (l) => itemLanc(l, h), (xs) => brlReal(soma(xs))),
+      totalFinal: { rotulo: 'Total da categoria', valores: [brlReal(soma(itens))] },
+    });
+  }
+  if (tipo === 'relatorio') {
+    const itens = lancsDoRel(), soma = (xs) => xs.reduce((a, l) => a + l.valor, 0), nome = catVis(relDet.cat).nome;
+    return relatorioA4({
+      ...base, titulo: `${NOME_REL[relDet.tipo]} da categoria`, sub: [nome, ...filtrosRel()].join('   |   '), rodape: `${nome} · ${periodoRel()}`, vazio: 'Nada neste período.',
+      quadro: [{ titulo: 'Resumo', linhas: [{ e: 'Lançamentos:', d: [String(itens.length)] }, { e: 'Total:', d: [brlReal(soma(itens))], negrito: true }] }, quadroMeios(itens)],
+      secoes: secoesPor(itens, (l) => l.data.slice(0, 7), (ym) => nomeMesAno(ym), (l) => itemLanc(l, h), (xs) => `${brlReal(soma(xs))}  (${xs.length})`),
       totalFinal: { rotulo: 'Total da categoria', valores: [brlReal(soma(itens))] },
     });
   }
@@ -3600,6 +3657,7 @@ function exportar(tipo) {
     const itens = lancsVisiveis(db).filter((l) => l.tipo === 'S' && l.cat === catDet && l.data.slice(0, 7) === mes).sort((a, b) => a.data.localeCompare(b.data));
     return exportarCSV(`gastos-${nomeCat(catDet)}-${mes}`, CAB_LANC, itens.map(linhaLancCsv));
   }
+  if (tipo === 'relatorio') return exportarCSV(`${NOME_REL[relDet.tipo].toLowerCase()}-${nomeCat(relDet.cat)}-${$('rIni').value}-a-${$('rFim').value}`, CAB_LANC, lancsDoRel().map(linhaLancCsv));
   if (tipo === 'resumos') {
     const { sec, f } = resDet, nome = `resumo-${sec.id}-${f.ini}${f.fim !== f.ini ? '-a-' + f.fim : ''}`;
     if (sec.id === 'apagar') {
@@ -4532,6 +4590,7 @@ Volta a ficar pendente e sai do saldo de hoje.`, `Sim, não ${t}`, 'Cancelar')) 
   if (d.fluxoconta) { abrirFluxoDoResumo(d.fluxoconta); return; }
   if (d.fluxosel) { fluxoConta = d.fluxosel; $('fContaSel').open = false; renderFluxo(hoje()); return; }
   if (d.ressel) { abrirResDet(d.ressel); return; }
+  if (d.relcat) { abrirRelDet(d.reltipo, d.relcat); return; }
   if (d.rescat) { abrirResDet('cats', d.rescat); return; }
   if (d.exportar) { exportar(d.exportar); return; }
   if (d.pdf) { exportarPdf(b); return; }
@@ -4610,9 +4669,9 @@ Volta a ficar pendente e sai do saldo de hoje.`, `Sim, não ${t}`, 'Cancelar')) 
     $('rTip').innerHTML = textoMesBal(balancoAtual.find((m) => m.ym === d.balmes));
   } else if (d.aba) {
     // Saindo pelo menu de telas abertas a partir do Resumo: tira do historico as telas empilhadas.
-    if (fluxoDoResumo || catDet || atrasosDet || resDet || parcDet || usaAberta || itinAberta) {
-      const n = (fluxoDoResumo ? 1 : 0) + (catDet ? 1 : 0) + (atrasosDet ? 1 : 0) + (resDet ? 1 : 0) + (parcDet ? 1 : 0) + (usaAberta ? 1 : 0) + (itinAberta ? 1 : 0) + (lancOrigem ? 1 : 0) + (fatCartao ? (history.state && history.state.lanc ? 2 : 1) : 0);
-      fluxoDoResumo = false; catDet = null; atrasosDet = false; resDet = null; parcDet = false; usaAberta = null; itinAberta = null; lancOrigem = null; fatCartao = null;
+    if (fluxoDoResumo || catDet || atrasosDet || resDet || relDet || parcDet || usaAberta || itinAberta) {
+      const n = (fluxoDoResumo ? 1 : 0) + (catDet ? 1 : 0) + (atrasosDet ? 1 : 0) + (resDet ? 1 : 0) + (relDet ? 1 : 0) + (parcDet ? 1 : 0) + (usaAberta ? 1 : 0) + (itinAberta ? 1 : 0) + (lancOrigem ? 1 : 0) + (fatCartao ? (history.state && history.state.lanc ? 2 : 1) : 0);
+      fluxoDoResumo = false; catDet = null; atrasosDet = false; resDet = null; relDet = null; parcDet = false; usaAberta = null; itinAberta = null; lancOrigem = null; fatCartao = null;
       limparLanc();
       history.go(-n);
     }
@@ -4627,7 +4686,7 @@ Volta a ficar pendente e sai do saldo de hoje.`, `Sim, não ${t}`, 'Cancelar')) 
     if (fechado) return avisar('Lançamento arquivado', `${fechado.nome} está arquivada. Para alterar este lançamento, desarquive em Ajustes.`);
     if (faturaPagaDoLanc(db, l)) return avisar('Fatura paga', 'Este lançamento está em uma fatura paga. Para alterar, desfaça o pagamento da fatura.');
     // Editar a partir destas abas abre como mais uma tela e volta para elas ao salvar.
-    lancOrigem = ['cartoes', 'fluxo'].find((a) => !$('s-' + a).hidden) || null;
+    lancOrigem = ['cartoes', 'fluxo', 'reldet'].find((a) => !$('s-' + a).hidden) || null;
     if (lancOrigem) lancRolagem = scrollY;
     lancEditando = l.id;
     $('lTitulo').textContent = 'Corrigir lançamento';
